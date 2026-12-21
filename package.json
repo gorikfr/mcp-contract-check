@@ -1,0 +1,16 @@
+{
+  "name": "mcp-contract-check",
+  "version": "0.1.0",
+  "description": "Deterministic MCP contract diffing, schema linting, and zero-LLM-token chaos CI gate",
+  "type": "module",
+  "bin": {
+    "mcp-contract-check": "./src/cli.ts"
+  },
+  "scripts": {
+    "test": "node --test test/cli.test.ts",
+    "cli": "node src/cli.ts"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}
