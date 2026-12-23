@@ -9,7 +9,54 @@ export interface RawCallResult {
   error?: string;
 }
 
+export type InitResult = {
+  protocolVersion?: string;
+  serverInfo?: { name?: string; version?: string };
+  capabilities?: Record<string, unknown>;
+};
+
+export interface DiscoverResult extends InitResult {
+  protocolMode: "discover-2026-07-28" | "legacy-initialize";
+}
+
+export const DISCOVER_PROTOCOL_VERSION = "2026-07-28";
+
+/** Builds a readable message from a JSON-RPC error object, an OAuth style body, or plain text. Never returns "undefined". */
+export function describeErrorPayload(payload: unknown, bodyText = ""): string {
+  if (payload && typeof payload === "object") {
+    const p = payload as Record<string, unknown>;
+    const err = p.error;
+    if (err && typeof err === "object") {
+      const e = err as Record<string, unknown>;
+      const code = typeof e.code === "number" || typeof e.code === "string" ? String(e.code) : "";
+      const msg = typeof e.message === "string" ? e.message : "";
+      const parts = [code ? "JSON-RPC " + code : "", msg].filter(Boolean);
+      if (parts.length > 0) return parts.join(": ");
+    }
+    const bits: string[] = [];
+    if (typeof err === "string" && err) bits.push(err);
+    if (typeof p.error_description === "string" && p.error_description) bits.push(p.error_description);
+    if (typeof p.message === "string" && p.message) bits.push(p.message);
+    if (bits.length > 0) return bits.join(": ");
+  }
+  const text = bodyText.replace(/\s+/g, " ").trim().slice(0, 200);
+  return text || "(empty response body)";
+}
+
+function rpcErrorCode(resp: JsonRpcResponse): number | undefined {
+  const e = resp.error as unknown;
+  if (e && typeof e === "object" && typeof (e as { code?: unknown }).code === "number") {
+    return (e as { code: number }).code;
+  }
+  return undefined;
+}
+
+function hasRpcErrorObject(parsed: JsonRpcResponse | undefined): boolean {
+  return rpcErrorCode(parsed ?? {}) !== undefined;
+}
+
 export interface McpClient {
+  discover(): Promise<DiscoverResult>;
   initialize(): Promise<{
     protocolVersion?: string;
     serverInfo?: { name?: string; version?: string };
@@ -145,13 +192,41 @@ class StreamableHttpClient implements McpClient {
     if (raw.error) {
       throw new Error(`HTTP transport error on ${method}: ${raw.error}`);
     }
-    if (raw.httpStatus && raw.httpStatus >= 400 && !raw.parsed) {
-      throw new Error(`HTTP ${raw.httpStatus} on ${method}: ${raw.bodyText.slice(0, 200)}`);
+    const status = raw.httpStatus ?? 0;
+    // Auth failures, server errors, and 4xx bodies without a JSON-RPC error object always throw with the status.
+    // A 4xx carrying a proper JSON-RPC error object (for example -32601 or -32602) is returned so callers can inspect it.
+    if (status === 401 || status === 403 || status >= 500 || (status >= 400 && !hasRpcErrorObject(raw.parsed))) {
+      throw new Error(`HTTP ${status} on ${method}: ${describeErrorPayload(raw.parsed, raw.bodyText)}`);
     }
     if (!raw.parsed) {
       throw new Error(`Invalid JSON-RPC response on ${method} (HTTP ${raw.httpStatus}): ${raw.bodyText.slice(0, 200)}`);
     }
     return raw.parsed;
+  }
+
+  async discover(): Promise<DiscoverResult> {
+    const resp = await this.request("server/discover", {
+      _meta: {
+        "io.modelcontextprotocol/protocolVersion": DISCOVER_PROTOCOL_VERSION,
+        "io.modelcontextprotocol/clientInfo": { name: "mcp-contract-check", version: "0.2.0" },
+      },
+    });
+    if (resp.error) {
+      if (rpcErrorCode(resp) === -32601) {
+        const legacy = await this.initialize();
+        return { ...legacy, protocolMode: "legacy-initialize" };
+      }
+      throw new Error(`Discover failed: ${describeErrorPayload(resp)}`);
+    }
+    const r = (resp.result ?? {}) as Record<string, unknown>;
+    return {
+      protocolMode: "discover-2026-07-28",
+      protocolVersion:
+        (typeof r.protocolVersion === "string" ? r.protocolVersion : undefined) ??
+        (Array.isArray(r.supportedVersions) && typeof r.supportedVersions[0] === "string" ? (r.supportedVersions[0] as string) : DISCOVER_PROTOCOL_VERSION),
+      serverInfo: r.serverInfo as InitResult["serverInfo"],
+      capabilities: r.capabilities as InitResult["capabilities"],
+    };
   }
 
   async initialize() {
@@ -161,7 +236,7 @@ class StreamableHttpClient implements McpClient {
       clientInfo: { name: "mcp-contract-check", version: "0.1.0" },
     });
     if (resp.error) {
-      throw new Error(`Initialize failed (${resp.error.code}): ${resp.error.message}`);
+      throw new Error(`Initialize failed: ${describeErrorPayload(resp)}`);
     }
     // Best-effort initialized notification
     await this.sendRaw(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })).catch(() => {});
@@ -294,6 +369,31 @@ class StdioMcpClient implements McpClient {
     return { bodyText, parsed };
   }
 
+  async discover(): Promise<DiscoverResult> {
+    const resp = await this.request("server/discover", {
+      _meta: {
+        "io.modelcontextprotocol/protocolVersion": DISCOVER_PROTOCOL_VERSION,
+        "io.modelcontextprotocol/clientInfo": { name: "mcp-contract-check", version: "0.2.0" },
+      },
+    });
+    if (resp.error) {
+      if (rpcErrorCode(resp) === -32601) {
+        const legacy = await this.initialize();
+        return { ...legacy, protocolMode: "legacy-initialize" };
+      }
+      throw new Error(`Discover failed: ${describeErrorPayload(resp)}`);
+    }
+    const r = (resp.result ?? {}) as Record<string, unknown>;
+    return {
+      protocolMode: "discover-2026-07-28",
+      protocolVersion:
+        (typeof r.protocolVersion === "string" ? r.protocolVersion : undefined) ??
+        (Array.isArray(r.supportedVersions) && typeof r.supportedVersions[0] === "string" ? (r.supportedVersions[0] as string) : DISCOVER_PROTOCOL_VERSION),
+      serverInfo: r.serverInfo as InitResult["serverInfo"],
+      capabilities: r.capabilities as InitResult["capabilities"],
+    };
+  }
+
   async initialize() {
     const resp = await this.request("initialize", {
       protocolVersion: "2025-03-26",
@@ -301,7 +401,7 @@ class StdioMcpClient implements McpClient {
       clientInfo: { name: "mcp-contract-check", version: "0.1.0" },
     });
     if (resp.error) {
-      throw new Error(`Initialize failed (${resp.error.code}): ${resp.error.message}`);
+      throw new Error(`Initialize failed: ${describeErrorPayload(resp)}`);
     }
     this.proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
     return (resp.result ?? {}) as {

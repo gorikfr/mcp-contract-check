@@ -5,13 +5,14 @@
     "candidatesDiscovered": 329,
     "endpointsTested": 77,
     "publicAudited": 52,
-    "authRequiredSkipped": 8,
-    "brokenOrUnreachableOnInit": 17,
+    "authRequiredSkipped": 23,
+    "brokenOrUnreachableOnInit": 2,
     "totalToolsInspected": 824,
     "serversPassingClean": 21,
     "serversWithHardFail": 6,
     "serversWithSchemaErrors": 3,
-    "serversWithAnyIssue": 31
+    "serversWithAnyIssue": 31,
+    "nonAuthEndpoints": 54
   },
   "schemaIssueSummary": [
     {
@@ -37599,5 +37600,165 @@
       "status": "broken_or_unreachable",
       "error": "Initialize failed (undefined): undefined"
     }
-  ]
+  ],
+  "originalTotals": {
+    "candidatesDiscovered": 329,
+    "endpointsTested": 77,
+    "publicAudited": 52,
+    "authRequiredSkipped": 8,
+    "brokenOrUnreachableOnInit": 17,
+    "totalToolsInspected": 824,
+    "serversPassingClean": 21,
+    "serversWithHardFail": 6,
+    "serversWithSchemaErrors": 3,
+    "serversWithAnyIssue": 31
+  },
+  "reprobedAt": "2026-12-23T15:16:05Z",
+  "correction": {
+    "reprobedAt": "2026-12-23T15:16:05Z",
+    "note": "Correction (23 Dec 2026): a re-probe of the 17 endpoints originally counted as broken found 0/17 answered server/discover (MCP 2026-07-28) and 15/17 were HTTP 401 auth walls that a since-fixed parsing bug misclassified. Corrected: 23 auth-required, 2 genuinely broken (2.6% of 77 probed, 3.7% of 54 non-auth).",
+    "previouslyBroken": 17,
+    "answeredServerDiscover": 0,
+    "reclassifiedAuthRequired": 15,
+    "genuinelyBroken": 2,
+    "rootCause": "src/transport.ts only threw HTTP status errors when the body was not JSON, so HTTP 401 responses with JSON bodies (OAuth style or JSON-RPC -32001) surfaced as 'Initialize failed (undefined): undefined' and missed the auth_required filter. Fixed in v0.2.0.",
+    "endpoints": [
+      {
+        "registryName": "ac.snag/snag",
+        "url": "https://mcp.snag.ac/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "academy.careercopilot/career-co-pilot",
+        "url": "https://careercopilot.academy/api/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "ad.apogee/apogee",
+        "url": "https://app.apogee.ad/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "ad.spiral/spiral",
+        "url": "https://public-api.spiral.ad/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "ad.tributs/mcp",
+        "url": "https://mcp.tributs.ad/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "ae.begad/account",
+        "url": "https://begad.ae/api/agent/mcp/account",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "ae.employerofrecord/moha-account",
+        "url": "https://employerofrecord.ae/mcp/account",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "ae.grovisor/grotax",
+        "url": "https://mcp.grovisor.ae/",
+        "discoverHttpStatus": null,
+        "initializeHttpStatus": null,
+        "discoverError": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1029)>",
+        "reclassifiedAs": "broken_or_unreachable"
+      },
+      {
+        "registryName": "ae.framerfy/store-builder",
+        "url": "https://mcp.framerfy.ae/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "ae.nineloops/nineloops",
+        "url": "https://mcp.nineloops.ae/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "aero.vibe/vibe-talk",
+        "url": "https://vibe.aero/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "aero.avioverse/library",
+        "url": "https://avioverse.aero/mcp",
+        "discoverHttpStatus": 404,
+        "initializeHttpStatus": 404,
+        "discoverError": null,
+        "reclassifiedAs": "broken_or_unreachable"
+      },
+      {
+        "registryName": "africa.lomi/mcp",
+        "url": "https://mcp.lomi.africa/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "africa.ugc/ugc",
+        "url": "https://api.ugc.africa/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "agency.marketinc/marcus",
+        "url": "https://marcus.marketinc.agency/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "ai.1325/mcp",
+        "url": "https://agoclnqfyinwjxdmjnns.supabase.co/functions/v1/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      },
+      {
+        "registryName": "ai.0si/disclosures",
+        "url": "https://app.0si.ai/api/mcp",
+        "discoverHttpStatus": 401,
+        "initializeHttpStatus": 401,
+        "discoverError": null,
+        "reclassifiedAs": "auth_required"
+      }
+    ]
+  }
 }

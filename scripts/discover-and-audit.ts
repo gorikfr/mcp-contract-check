@@ -30,6 +30,7 @@ interface AuditedServer {
   title: string;
   url: string;
   status: "audited" | "auth_required" | "broken_or_unreachable";
+  protocolMode?: string;
   error?: string;
   httpStatus?: number;
   serverInfo?: ChaosReport["serverInfo"];
@@ -84,7 +85,15 @@ async function fetchRegistryCandidates(maxPages = 8): Promise<Candidate[]> {
 }
 
 async function auditOne(c: Candidate): Promise<AuditedServer> {
+  let protocolMode: string | undefined;
   try {
+    // Probe MCP 2026-07-28 server/discover first (falls back to legacy initialize on -32601)
+    const probe = createMcpClient({ transport: c.transport, url: c.url, timeoutMs: 7000 });
+    try {
+      protocolMode = (await probe.discover()).protocolMode;
+    } finally {
+      await probe.close();
+    }
     // Quick initialize + tools/list check via runChaos (strictly read-only: no real tool calls)
     const report = await runChaos(
       { transport: c.transport, url: c.url, timeoutMs: 7000 },
@@ -109,6 +118,7 @@ async function auditOne(c: Candidate): Promise<AuditedServer> {
       title: c.title,
       url: c.url,
       status: "audited",
+      protocolMode,
       serverInfo: report.serverInfo,
       toolCount: report.toolCount,
       estimatedSchemaTokens,
@@ -121,7 +131,7 @@ async function auditOne(c: Candidate): Promise<AuditedServer> {
     const msg = err instanceof Error ? err.message : String(err);
     const httpMatch = msg.match(/HTTP (\d{3})/);
     const httpStatus = httpMatch ? Number(httpMatch[1]) : undefined;
-    if (httpStatus === 401 || httpStatus === 403 || /unauthorized|forbidden|oauth|auth/i.test(msg)) {
+    if (httpStatus === 401 || httpStatus === 403 || /-32001/.test(msg) || /unauthorized|forbidden|oauth|auth/i.test(msg)) {
       return {
         registryName: c.registryName,
         title: c.title,

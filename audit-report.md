@@ -1,16 +1,28 @@
 # Public MCP Server Contract & Chaos Audit Report
 
 - **Audit date (UTC):** 2026-12-21T07:45:02.320Z
+- **Re-probed (UTC):** 2026-12-23T15:16:05Z
 - **Source:** Official MCP Registry (`registry.modelcontextprotocol.io/v0/servers`)
 - **Scope:** Strictly read-only inspection (`initialize`, `tools/list`, static JSON Schema lint, malformed JSON-RPC check, nonexistent-tool error check). Zero real tool mutations.
+
+## Correction Note (23 Dec 2026)
+
+The original 21 Dec run counted 17 of 77 endpoints (22%) as broken or unreachable on `initialize`. On 23 Dec 2026 all 17 were re-probed with both `server/discover` (MCP 2026-07-28) and legacy `initialize`:
+
+- 0 / 17 answered `server/discover`.
+- 15 / 17 returned HTTP 401 (12 OAuth or API-key JSON bodies, 2 JSON-RPC `-32001` token errors, 1 that had failed fetch on 21 Dec). These were auth walls, not broken servers.
+- 1 / 17 returned an HTTP 404 HTML page (`aero.avioverse/library`).
+- 1 / 17 failed TLS (`ae.grovisor/grotax`, `UNEXPECTED_EOF_WHILE_READING`).
+
+Root cause: `src/transport.ts` only raised HTTP status errors when the body was not JSON, so 401s with JSON bodies logged `Initialize failed (undefined): undefined` and slipped past the auth filter. Fixed in v0.2.0, which also adds a `server/discover` probe with fallback to `initialize`. The 52 audited server results below are unchanged.
 
 ## Headline Numbers
 
 - **Registry candidates discovered:** 329
 - **Endpoints probed:** 77
 - **Public unauthenticated MCP servers fully audited:** **52** (covering **824 tools**)
-- **Auth-required (401/403, skipped):** 8
-- **Broken or unreachable on `initialize` / `tools/list`:** 17 (22% of probed registry endpoints)
+- **Auth-required (401/403, skipped):** 23 (8 original + 15 reclassified in the 23 Dec 2026 re-probe)
+- **Genuinely broken or unreachable:** 2 (2.6% of 77 probed, 3.7% of the 54 non-auth endpoints): `aero.avioverse/library` (HTTP 404 HTML) and `ae.grovisor/grotax` (TLS EOF)
 - **Audited servers with at least one hard failure (protocol or schema error):** **6 / 52 (12%)**
 - **Audited servers with hard JSON Schema errors (break OpenAI/Anthropic/Cursor strict tool calling):** **3 / 52 (6%)**
 - **Audited servers passing completely clean (0 errors, 0 warnings):** **21 / 52 (40%)**

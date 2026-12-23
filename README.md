@@ -16,7 +16,7 @@ MCP servers silently break agent clients in three predictable ways:
 
 In our December 2026 read-only audit of **52 live public MCP servers (824 tools)** from the Official MCP Registry (`audit-report.md`):
 
-- **22% (17 / 77)** of probed registry endpoints failed or were unreachable on `initialize`.
+- **Only 2 of 54 (3.7%)** non-auth registry endpoints were genuinely broken or unreachable; 23 of 77 sat behind auth (corrected 23 Dec 2026 after a 401 parsing fix, see `audit-report.md`).
 - **60% (31 / 52)** of reachable servers had protocol or schema issues; only **40% (21 / 52)** passed clean.
 - **12% (6 / 52)** failed hard protocol or JSON Schema checks.
 - **50% (26 / 52)** had undocumented parameters (4,614 occurrences) and **27% (14 / 52)** used union type arrays like `["string", "null"]`.
